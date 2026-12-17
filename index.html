@@ -1,0 +1,113 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RAAT · A warmer wait</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f4ee;color:#172e3d;font:16px/1.5 system-ui,sans-serif}header{background:#102e42;color:white}header>div,main{max-width:1140px;margin:auto;padding:22px 5%}header>div,.row,nav,.line{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.row,header>div,.line{justify-content:space-between}b.logo{letter-spacing:5px;font-size:21px}.moon{color:#ffcc7a;font-size:29px;vertical-align:middle}small,.note{color:#526777;font-size:14px}header small{color:#c6d9df}button,input,select{font:inherit;border:1px solid #cbd5d7;border-radius:10px;background:white;color:inherit;padding:10px 15px;max-width:100%}button{cursor:pointer;font-weight:600;font-size:14px}button:hover{border-color:#157264}nav button{color:#d6e7eb;border:none;background:transparent}nav .on{background:#26495d;color:white}button.go{background:#106456;color:white;border-color:#106456}button:disabled{opacity:.55;cursor:auto}h1{font:normal clamp(29px,4vw,43px) Georgia;margin:14px 0}h2{font-size:19px;margin:0 0 12px}section,.card,dialog{background:white;border:1px solid #dee2dc;border-radius:18px;padding:20px;margin:15px 0}dialog{margin:auto;width:min(94%,410px);text-align:center;color:inherit}dialog::backdrop{background:#0a2137aa}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.card{margin:0}.card b{font-size:24px;display:block}.bar{background:#e9eee9;border-radius:8px;height:7px;margin:12px 0}.bar div{height:100%;border-radius:8px;background:#138776}.banner{background:#15394d;color:white;position:relative;overflow:hidden}.banner small{color:#ccdee3}.banner b{color:#ffd18a}.banner button{color:#193445;background:#ffd18a;border:none}.pill{font-size:13px;display:inline-block;padding:4px 10px;border-radius:30px;color:#146052;background:#e0f2eb}.wait{background:#ffeed4;color:#854309}.line{border-top:1px solid #e7eae6;padding:14px 0}.line:last-child{padding-bottom:0}.line>div:first-child{flex:1;min-width:130px}.line small,label{display:block}.line strong{margin-right:10px}.compact{max-width:570px;margin:24px auto}label{margin-bottom:16px;font-weight:600}input:not([type=checkbox]),select{width:100%;margin-top:6px;font-weight:400}input[type=checkbox]{width:20px;height:20px;vertical-align:middle}#message{position:sticky;top:6px;z-index:2;background:#ffedce;color:#623716;padding:12px;border-radius:10px}#message:empty,[hidden]{display:none!important}#qr svg{width:230px;max-width:100%}code{font-size:17px}details{margin:20px 0}summary{cursor:pointer;margin-bottom:9px}footer{font-size:13px;color:#627681;padding:18px 0}#sync{font-size:12px}button:focus-visible{outline:3px solid #e99129}
+@media(max-width:700px){.grid{grid-template-columns:1fr}nav{gap:0}nav button{padding:9px}section{padding:15px}.line>div:first-child{flex-basis:100%}header>div{padding:10px 4%}.card{padding:13px}.card b{font-size:20px}}
+@media print{header,main,dialog button{display:none}dialog{border:0}}
+</style>
+<header><div><b class="logo"><span class="moon">☾</span> RAAT</b><nav hidden id="nav"><button data-tab="desk">Coordination</button><button data-tab="kiosk">Kiosk</button><button data-tab="vol">Volunteer</button></nav><small id="sync">Winter night demo</small></div></header>
+<main><div id="message" role="status"></div>
+<section id="login" class="compact"><small>RAAT / WINTER SIMULATION</small><h1>A warmer wait</h1><p>Coordinate overnight shelter and morning returns for families waiting outside a hospital.</p>
+<form id="enter"><label>Demo access code<input type="password" id="pin" required autocomplete="off"></label><button class="go">Open shift →</button></form></section>
+<div id="desk" hidden></div>
+<div id="kiosk" hidden class="compact"><small>NEW REQUEST · नया अनुरोध</small><h1>Keep my family together</h1>
+<section><form id="request"><label>People · कुल लोग<input id="size" type="number" min="1" max="6" required value="2"></label>
+<label><input type="checkbox" id="access"> Wheelchair access · व्हीलचेयर सुविधा</label>
+<label>Morning reporting time · सुबह का समय<input type="time" id="minute" required value="08:00"></label>
+<button class="go">Create ticket · पर्ची बनाएँ</button></form></section><p class="note">A ticket records a request. Staff must confirm a placement. No names or medical details needed.</p></div>
+<div id="vol" hidden class="compact"><h1>Volunteer desk</h1><section><h2>Check a ticket</h2><small>Open the ticket with your phone camera, or enter its printed code.</small><form id="check"><label><input aria-label="Ticket code" id="key" placeholder="16-character ticket code" required maxlength="16"></label><button>Find family</button></form><div id="match"></div></section><div id="tasks"></div></div>
+<footer>Simulation only · Fictional shelters and requests · Times in IST · No hospital connection</footer></main>
+<dialog id="slip"><small>RAAT / DEMO TICKET</small><h1 id="number"></h1><div id="qr"></div><code id="printed"></code><p class="note">Keep this ticket for volunteer verification.<br>It does not guarantee a bed.</p><button id="print">Print</button> <button id="close">Done</button></dialog>
+<script>
+const $=id=>document.getElementById(id)
+let pin=sessionStorage.getItem('raat')||'', state, tab='desk', selected='', busy=false
+const notify=t=>{$('message').textContent=t}
+const time=n=>(n<0?'Previous day ':'')+String(Math.floor((n+1440)%1440/60)).padStart(2,'0')+':'+String((n+1440)%60).padStart(2,'0')
+async function api(op,args={}){
+ const res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,pin,rev:state?.rev,...args}),signal:AbortSignal.timeout(10000)})
+ const v=await res.json()
+ if(!res.ok)throw Error(v.error||'Request failed')
+ return v
+}
+function show(t){
+ tab=t
+ for(const v of ['desk','vol','kiosk'])$(v).hidden=v!==t
+ document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===t))
+}
+function button(op,id,label,cls=''){return '<button class="'+cls+'" data-op="'+op+'" data-id="'+id+'">'+label+'</button>'}
+function status(f){
+ const p=state.sites[f.bed]
+ if(f.back)return 'Returned to hospital'
+ if(!p)return f.helped?'Blanket delivered · still waiting':'Waiting for shelter'
+ return p.name+' · Leave by '+time(f.minute-p.walk-10-15-(f.access?10:0))
+}
+function row(f,actions=''){
+ return '<div class="line"><div><strong>'+f.id+'</strong>'+f.size+' people'+(f.access?' · Accessible':'')+'<small>Report '+time(f.minute)+'</small></div><span class="pill '+(f.bed===null&&!f.back?'wait':'')+'">'+status(f)+'</span>'+actions+'</div>'
+}
+function render(){
+ const {sites,requests,proposal,free}=state
+ const waiting=requests.filter(f=>!f.back&&f.bed===null)
+ const count=waiting.reduce((s,f)=>s+f.size,0)
+ const places=sites.map((p,i)=>{
+ let taken=p.capacity-free[i]
+ return '<div class="card"><div class="row"><b>'+p.name+'</b>'+button('toggle',i,p.open?'Close':'Reopen')+'</div><small>'+(p.accessible?'Wheelchair access':'General')+' · '+p.walk+' min walk</small><div class="bar"><div style="width:'+(p.open?100*taken/p.capacity:0)+'%"></div></div>'+(p.open?taken+' / '+p.capacity+' beds reserved':'Closed · review displaced families')+'</div>'
+ }).join('')
+ const moves=waiting.map(f=>f.id+' → '+(sites[proposal.assign[f.id]]?.name||'waitlist')).join('  ·  ')
+ $('desk').innerHTML='<div class="row"><h1>Overnight shelter</h1><span class="pill wait">'+count+' people waiting</span></div><div class="grid">'+places+'</div>'+
+ '<section class="banner"><div class="row"><div><small>PROPOSED PLACEMENTS · WAITING FAMILIES ONLY</small><h2><b>'+proposal.total+' of '+count+'</b> people can stay together with their families</h2></div>'+(proposal.total?button('apply','','Confirm placements →'):'')+'</div><small>First come, first fit would place '+proposal.baseline+'. Existing reservations stay fixed.</small><div style="margin-top:12px">'+moves+'</div></section>'+
+ '<section><h2>Family tickets</h2>'+(requests.map(f=>row(f,button('ticket',f.id,'Ticket')+(f.back?'':button('earlier',f.id,'30 min earlier')))).join('')||'Register a family at the kiosk.')+'</section>'+
+ '<details><summary>Return timing and demo controls</summary><p>Leave by = reporting time minus walk, 10 minutes for entry, 15 minutes of buffer and 10 extra minutes for wheelchair access. This is a demo estimate. Closing a shelter releases all its reservations for staff review.</p>'+button('reset','','Reload sample')+' '+button('empty','','Start empty')+'</details>'
+ $('tasks').innerHTML='<section><h2>Waiting for shelter</h2>'+(waiting.map(f=>row(f)).join('')||'No open requests.')+'</section><section><h2>Upcoming returns</h2>'+requests.filter(f=>f.bed!==null).map(f=>row(f)).join('')+'</section>'
+ match()
+}
+function match(){
+ const f=state.requests.find(x=>x.key===selected)
+ $('match').innerHTML=selected?(f?row(f,f.back?'':f.bed!==null?button('return',f.id,'Confirm return','go'):f.helped?'':button('blanket',f.id,'Confirm blanket delivery','go')):'Ticket not found in this shift.'):''
+}
+async function ticket(id){
+ const v=await api('ticket',{id,origin:location.origin})
+ const f=state.requests.find(x=>x.id===id)
+ $('number').textContent=id;$('printed').textContent=f.key
+ const side=v.rows.length+8
+ $('qr').innerHTML='<svg viewBox="0 0 '+side+' '+side+'" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="white"/><path d="'+v.rows.map((r,y)=>[...r].map((b,x)=>b==='1'?'M'+(x+4)+' '+(y+4)+'h1v1h-1z':'').join('')).join('')+'"/></svg>'
+ $('slip').showModal()
+}
+async function run(op='read',args={}){
+ if(busy){if(op!=="read")notify("Sync in progress. Please tap again.");return}
+ busy=true
+ try{
+  if(op==='ticket'){await ticket(args.id);return}
+  const v=await api(op,args)
+  if(!state){notify('');
+    sessionStorage.setItem('raat',pin)
+    $('login').hidden=true;$('nav').hidden=false
+    openLink();show(tab)
+  }
+  if(v.rev!==state?.rev){state=v;render()}
+  $('sync').textContent='Shift v'+v.rev+' · synced'
+  if(op!=='read'||v.rev===1)notify('')
+  if(v.created){$('request').reset();await ticket(v.created)}
+ }catch(e){notify(e.message);$('sync').textContent='Check connection or action'}
+ finally{busy=false}
+}
+function openLink(){
+ const k=location.hash.match(/^#ticket=([a-f0-9]{16})$/)
+ if(k){selected=k[1];$('key').value=selected;show('vol');if(state)match()}
+}
+window.onhashchange=openLink
+$('enter').onsubmit=e=>{e.preventDefault();pin=$('pin').value;run()}
+$('request').onsubmit=e=>{e.preventDefault();const [h,m]=$('minute').value.split(':').map(Number);run('register',{size:+$('size').value,access:$('access').checked,minute:h*60+m})}
+$('check').onsubmit=e=>{e.preventDefault();selected=$('key').value.trim().toLowerCase();match()}
+$('close').onclick=()=>$('slip').close()
+$('print').onclick=()=>window.print()
+document.onclick=e=>{
+ const {op,id,tab:t}=e.target.dataset
+ if(t)show(t)
+ if(!op)return
+ if(['reset','empty'].includes(op)&&!confirm('Replace this demo shift on every connected device?'))return
+ if(op==='toggle'&&state.sites[+id].open&&!confirm('Close this shelter and release its reservations?'))return
+ run(op,{id,index:Number(id),key:selected})
+}
+if(pin)run()
+setInterval(()=>{if(state&&!document.hidden)run()},3000)
+</script></html>

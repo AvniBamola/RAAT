@@ -1,0 +1,7 @@
+*.sqlite*
+.venv/
+__pycache__/
+.aws-sam/
+samconfig.toml
+.env
+.DS_Store

@@ -1,0 +1,38 @@
+Transform: AWS::Serverless-2016-10-31
+Parameters:
+  DemoCode:
+    Type: String
+    NoEcho: true
+    MinLength: 12
+Resources:
+  ShiftTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{AttributeName: id, AttributeType: S}]
+      KeySchema: [{AttributeName: id, KeyType: HASH}]
+  Raat:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: app.handler
+      Runtime: python3.12
+      Timeout: 15
+      MemorySize: 512
+      Environment:
+        Variables:
+          RAAT_TABLE: !Ref ShiftTable
+          RAAT_PIN: !Ref DemoCode
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ShiftTable
+      Events:
+        Home:
+          Type: HttpApi
+          Properties: {Path: /, Method: GET}
+        Service:
+          Type: HttpApi
+          Properties: {Path: /api, Method: POST}
+Outputs:
+  Address:
+    Value: !Sub 'https://${ServerlessHttpApi}.execute-api.${AWS::Region}.amazonaws.com/'
