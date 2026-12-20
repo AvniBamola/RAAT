@@ -330,10 +330,11 @@ def assist(city, family, data):
 
     if op == "blanket":
         require(
-            family["bed"] is None
-            and not family.get("helped", False),
-            "Already assisted or accommodated."
-        )
+    not family.get("helped", False)
+    and not family.get("checkedIn", False)
+    and not family.get("departed", False),
+    "Blankets already delivered or no longer required."
+)
 
         require(
             city["inventory"]["blankets"] >= family["size"],

@@ -9,10 +9,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from engine import new, update, view, require
 
-from city_engine import (
-    new_city,
-    update_city,
-    city_view,
+from city_engine import new_city
+
+from volunteer_engine import (
+    dispatch_update as update_city,
+    dispatch_view as city_view,
 )
 
 from city_planner import emergency_options
