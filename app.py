@@ -1,108 +1,427 @@
-import json, os, secrets, sqlite3, sys
+import json
+import os
+import secrets
+import sqlite3
+import sys
+
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
 from engine import new, update, view, require
 
-ROOT=Path(__file__).parent
-DB=ROOT/'demo.sqlite'
-TABLE=os.getenv('RAAT_TABLE')
-PIN=os.getenv('RAAT_PIN') or secrets.token_hex(4)
-class Conflict(Exception): pass
+from city_engine import (
+    new_city,
+    update_city,
+    city_view,
+)
 
-def load():
+from city_planner import emergency_options
+
+
+ROOT = Path(__file__).parent
+DB = ROOT / "demo.sqlite"
+
+TABLE = os.getenv("RAAT_TABLE")
+PIN = os.getenv("RAAT_PIN") or secrets.token_hex(4)
+
+
+class Conflict(Exception):
+    pass
+
+
+def load(city=False):
+    record_id = "city-v2" if city else "night"
+    local_id = 2 if city else 1
+
     if TABLE:
         import boto3
-        item=boto3.resource('dynamodb').Table(TABLE).get_item(Key={'id':'night'},ConsistentRead=True).get('Item')
-        return (int(item['rev']),json.loads(item['body'])) if item else (0,None)
-    with sqlite3.connect(DB) as con:
-        con.execute('CREATE TABLE IF NOT EXISTS night (id INTEGER PRIMARY KEY, rev INTEGER, body TEXT)')
-        row=con.execute('SELECT rev,body FROM night WHERE id=1').fetchone()
-        return (row[0],json.loads(row[1])) if row else (0,None)
 
-def save(rev,s):
-    body=json.dumps(s)
+        table = boto3.resource("dynamodb").Table(TABLE)
+
+        item = table.get_item(
+            Key={"id": record_id},
+            ConsistentRead=True,
+        ).get("Item")
+
+        if item:
+            return int(item["rev"]), json.loads(item["body"])
+
+        return 0, None
+
+    with sqlite3.connect(DB) as con:
+        con.execute(
+            """
+            CREATE TABLE IF NOT EXISTS night (
+                id INTEGER PRIMARY KEY,
+                rev INTEGER,
+                body TEXT
+            )
+            """
+        )
+
+        row = con.execute(
+            "SELECT rev, body FROM night WHERE id=?",
+            (local_id,),
+        ).fetchone()
+
+        if row:
+            return row[0], json.loads(row[1])
+
+        return 0, None
+
+
+def save(rev, state, city=False):
+    record_id = "city-v2" if city else "night"
+    local_id = 2 if city else 1
+
+    body = json.dumps(
+        state,
+        separators=(",", ":"),
+        ensure_ascii=False,
+    )
+
     if TABLE:
         import boto3
         from botocore.exceptions import ClientError
-        t=boto3.resource('dynamodb').Table(TABLE)
+
+        table = boto3.resource("dynamodb").Table(TABLE)
+
+        if rev == 0:
+            args = {
+                "ConditionExpression": "attribute_not_exists(id)"
+            }
+
+        else:
+            args = {
+                "ConditionExpression": "rev = :old",
+                "ExpressionAttributeValues": {
+                    ":old": rev
+                },
+            }
+
         try:
-            args=dict(ConditionExpression='attribute_not_exists(id)') if not rev else dict(
-                ConditionExpression='rev = :old',ExpressionAttributeValues={':old':rev})
-            t.put_item(Item={'id':'night','rev':rev+1,'body':body},**args)
-        except ClientError as e:
-            if e.response['Error']['Code']=='ConditionalCheckFailedException': raise Conflict
+            table.put_item(
+                Item={
+                    "id": record_id,
+                    "rev": rev + 1,
+                    "body": body,
+                },
+                **args,
+            )
+
+        except ClientError as error:
+            code = error.response["Error"]["Code"]
+
+            if code == "ConditionalCheckFailedException":
+                raise Conflict
+
             raise
+
     else:
         with sqlite3.connect(DB) as con:
-            c=con.execute('UPDATE night SET rev=rev+1,body=? WHERE id=1 AND rev=?',(body,rev)) if rev else con.execute(
-                'INSERT OR IGNORE INTO night VALUES (1,1,?)',(body,))
-            if c.rowcount!=1: raise Conflict
+            if rev:
+                result = con.execute(
+                    """
+                    UPDATE night
+                    SET rev = rev + 1, body = ?
+                    WHERE id = ? AND rev = ?
+                    """,
+                    (body, local_id, rev),
+                )
 
-def ticket(s,d):
+            else:
+                result = con.execute(
+                    """
+                    INSERT OR IGNORE INTO night
+                    (id, rev, body)
+                    VALUES (?, 1, ?)
+                    """,
+                    (local_id, body),
+                )
+
+            if result.rowcount != 1:
+                raise Conflict
+
+
+def ticket(state, data):
     from reportlab.graphics.barcode.qrencoder import QRCode
     from urllib.parse import urlsplit
-    origin=d.get('origin','')
-    u=urlsplit(origin)
-    require(u.scheme in ('http','https') and u.hostname and len(origin)<120 and not (u.path or u.query or u.fragment or u.username),'Invalid host.')
-    f=next((f for f in s['requests'] if f['id']==d.get('id')),None)
-    require(f,'Unknown ticket.')
-    q=QRCode(8,1)
-    q.addData(origin+'/#ticket='+f['key'])
-    q.make()
-    return {'rows':[''.join('1' if b else '0' for b in row) for row in q.modules]}
 
-def api(d):
+    origin = data.get("origin", "")
+
+    require(
+        isinstance(origin, str) and len(origin) < 120,
+        "Invalid host."
+    )
+
+    url = urlsplit(origin)
+
+    require(
+        url.scheme in ("http", "https")
+        and url.hostname
+        and not (
+            url.path
+            or url.query
+            or url.fragment
+            or url.username
+            or url.password
+        ),
+        "Invalid host."
+    )
+
+    family = next(
+        (
+            f for f in state["requests"]
+            if f["id"] == data.get("id")
+        ),
+        None,
+    )
+
+    require(family is not None, "Unknown ticket.")
+
+    qr = QRCode(8, 1)
+
+    qr.addData(
+        origin + "/#ticket=" + family["key"]
+    )
+
+    qr.make()
+
+    return {
+        "rows": [
+            "".join("1" if value else "0" for value in row)
+            for row in qr.modules
+        ]
+    }
+
+
+def api(data):
     try:
-        require(isinstance(d,dict),'Bad input.')
-        if not secrets.compare_digest(str(d.get('pin','')).encode(),PIN.encode()):
-            return 403,{'error':'Enter the demo access code printed by the server.'}
-        rev,s=load()
+        require(
+            isinstance(data, dict),
+            "Invalid request."
+        )
+
+        supplied_pin = data.get("pin", "")
+
+        if not isinstance(supplied_pin, str):
+            return 403, {
+                "error": "Invalid demo access code."
+            }
+
+        if not secrets.compare_digest(
+            supplied_pin.encode(),
+            PIN.encode(),
+        ):
+            return 403, {
+                "error": "Enter the correct demo access code."
+            }
+
+        mode = data.get("mode", "legacy")
+
+        require(
+            mode in ("legacy", "city"),
+            "Invalid simulation mode."
+        )
+
+        city = mode == "city"
+
+        rev, state = load(city)
+
         if not rev:
-            s=new()
-            try: save(0,s)
-            except Conflict: pass
-            rev,s=load()
-        op=d.get('op')
-        if op=='ticket': return 200,ticket(s,d)
-        created=None
-        if op!='read':
-            if d.get('rev')!=rev: raise Conflict
-            if op in ('reset','empty'): s=new(op=='reset')
-            else: created=update(s,d)
-            save(rev,s)
-            rev+=1
-        return 200,dict(view(s),rev=rev,created=created)
+            state = new_city() if city else new()
+
+            try:
+                save(0, state, city)
+
+            except Conflict:
+                pass
+
+            rev, state = load(city)
+
+        op = data.get("op")
+
+        if op == "ticket":
+            return 200, ticket(state, data)
+
+        if op == "emergency_options":
+            require(
+                city,
+                "Emergency planning requires city mode."
+            )
+
+            if data.get("rev") != rev:
+                raise Conflict
+
+            result = emergency_options(state)
+
+            return 200, {
+                **result,
+                "rev": rev,
+            }
+
+        created = None
+
+        if op != "read":
+            if (
+                type(data.get("rev")) is not int
+                or data["rev"] != rev
+            ):
+                raise Conflict
+
+            if op in ("reset", "empty"):
+                if city:
+                    state = new_city(op == "reset")
+                else:
+                    state = new(op == "reset")
+
+            elif city:
+                created = update_city(state, data)
+
+            else:
+                created = update(state, data)
+
+            result = city_view(state) if city else view(state)
+
+            save(rev, state, city)
+            rev += 1
+
+        else:
+            result = city_view(state) if city else view(state)
+
+        return 200, {
+            **result,
+            "rev": rev,
+            "created": created,
+            "mode": mode,
+        }
+
     except Conflict:
-        return 409,{'error':'Another device changed the shift. Review the updated list and try again.'}
-    except (ValueError,TypeError,KeyError) as e:
-        return 400,{'error':str(e)}
+        return 409, {
+            "error": (
+                "Another device changed the shift. "
+                "Refresh and try again."
+            )
+        }
 
-def route(method,path,body):
-    if method=='GET' and path=='/':
-        return 200,'text/html; charset=utf-8',(ROOT/'index.html').read_text()
-    if method=='POST' and path=='/api' and len(body)<=4096:
-        try: code,res=api(json.loads(body))
-        except json.JSONDecodeError: code,res=400,{'error':'Invalid JSON'}
-        return code,'application/json',json.dumps(res)
-    return 404,'text/plain','Not found'
+    except (ValueError, TypeError, KeyError, IndexError) as error:
+        return 400, {
+            "error": str(error)
+        }
 
-def handler(event,context):
-    code,mime,body=route(event['requestContext']['http']['method'],event['rawPath'],event.get('body') or '')
-    return dict(statusCode=code,headers={'content-type':mime,'cache-control':'no-store'},body=body)
+    except Exception as error:
+        print(
+            "Backend error:",
+            type(error).__name__,
+            file=sys.stderr,
+        )
+
+        return 500, {
+            "error": (
+                "Unable to process this action. "
+                "Please refresh and try again."
+            )
+        }
+
+
+def route(method, path, body):
+    if method == "GET" and path == "/":
+        return (
+            200,
+            "text/html; charset=utf-8",
+            (ROOT / "index.html").read_text(),
+        )
+
+    if method == "POST" and path == "/api":
+        if len(body.encode("utf-8")) > 4096:
+            return (
+                413,
+                "application/json",
+                json.dumps({"error": "Request too large."}),
+            )
+
+        try:
+            code, result = api(json.loads(body))
+
+        except json.JSONDecodeError:
+            code = 400
+            result = {"error": "Invalid JSON."}
+
+        return (
+            code,
+            "application/json",
+            json.dumps(result),
+        )
+
+    return 404, "text/plain", "Not found"
+
+
+def handler(event, context):
+    method = event["requestContext"]["http"]["method"]
+    path = event["rawPath"]
+    body = event.get("body") or ""
+
+    code, mime, response = route(method, path, body)
+
+    return {
+        "statusCode": code,
+        "headers": {
+            "content-type": mime,
+            "cache-control": "no-store",
+        },
+        "body": response,
+    }
+
 
 class Local(BaseHTTPRequestHandler):
     def do_GET(self):
-        n=int(self.headers.get('Content-Length',0))
-        code,mime,body=route(self.command,self.path.split('?')[0],self.rfile.read(min(4097,max(0,n))).decode())
-        self.send_response(code)
-        self.send_header('Content-Type',mime)
-        self.send_header('Cache-Control','no-store')
-        self.end_headers()
-        self.wfile.write(body.encode())
-    do_POST=do_GET
-    def log_message(self,*args): pass
+        try:
+            length = int(
+                self.headers.get("Content-Length", 0)
+            )
 
-if __name__=='__main__':
-    bind='0.0.0.0' if '--lan' in sys.argv else '127.0.0.1'
-    print('Open http://localhost:8080  •  Demo access code:',PIN,flush=True)
-    ThreadingHTTPServer((bind,8080),Local).serve_forever()
+            raw = self.rfile.read(
+                min(4097, max(0, length))
+            ).decode("utf-8")
+
+            code, mime, body = route(
+                self.command,
+                self.path.split("?")[0],
+                raw,
+            )
+
+        except (ValueError, UnicodeDecodeError):
+            code = 400
+            mime = "application/json"
+            body = json.dumps({
+                "error": "Invalid request."
+            })
+
+        self.send_response(code)
+        self.send_header("Content-Type", mime)
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body.encode("utf-8"))
+
+    do_POST = do_GET
+
+    def log_message(self, *args):
+        pass
+
+
+if __name__ == "__main__":
+    bind = (
+        "0.0.0.0"
+        if "--lan" in sys.argv
+        else "127.0.0.1"
+    )
+
+    print("\nRAAT — A Warmer Wait")
+    print("Winter Response Backend")
+    print("Open http://localhost:8080")
+    print("Demo access code:", PIN, flush=True)
+
+    ThreadingHTTPServer(
+        (bind, 8080),
+        Local,
+    ).serve_forever()
