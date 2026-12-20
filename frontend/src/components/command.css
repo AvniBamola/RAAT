@@ -1,0 +1,735 @@
+.winter-command {
+  margin-bottom: 32px;
+  color: #edf3fa;
+}
+
+.command-heading,
+.command-timeline-heading,
+.command-impact-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+
+.command-heading {
+  margin-bottom: 28px;
+}
+
+.command-kicker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #ffc779;
+  font-size: 11px;
+  letter-spacing: 3px;
+  font-weight: 600;
+}
+
+.command-live-dot {
+  width: 7px;
+  height: 7px;
+  background: #ffbf6b;
+  border-radius: 50%;
+  box-shadow: 0 0 14px #ffbf6b80;
+}
+
+.command-heading h1 {
+  font-family: Georgia, serif;
+  font-size: clamp(36px, 4vw, 60px);
+  font-weight: 400;
+  letter-spacing: -1.8px;
+  line-height: 1.1;
+  color: #fff4e3;
+  margin-top: 13px;
+}
+
+.command-heading p,
+.command-timeline-heading p,
+.command-incident-description {
+  color: #9fb1c5;
+  margin-top: 10px;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.command-simulation-label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 17px;
+  font-size: 13px;
+  color: #a9dcff;
+  background: #89cbff0b;
+  border: 1px solid #89cbff26;
+  border-radius: 50px;
+}
+
+.command-weather {
+  min-height: 340px;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid #ffffff1c;
+  border-radius: 26px;
+  display: flex;
+  align-items: center;
+  background: #10243a;
+}
+
+.command-sky {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+}
+
+.command-evening .command-sky {
+  background: linear-gradient(
+    160deg,
+    #193352,
+    #87596a 60%,
+    #e9a25c
+  );
+}
+
+.command-night .command-sky {
+  background: linear-gradient(
+    160deg,
+    #0a1b31,
+    #22446c,
+    #456a83
+  );
+}
+
+.command-midnight .command-sky {
+  background: linear-gradient(
+    160deg,
+    #061326,
+    #112d4d,
+    #315471
+  );
+}
+
+.command-late .command-sky {
+  background: linear-gradient(
+    160deg,
+    #07182a,
+    #183549,
+    #426476
+  );
+}
+
+.command-cold .command-sky {
+  background: linear-gradient(
+    145deg,
+    #071c36,
+    #194b70,
+    #659cb9
+  );
+}
+
+.command-dawn .command-sky {
+  background: linear-gradient(
+    150deg,
+    #2b355a,
+    #8b7194 60%,
+    #ffc481
+  );
+}
+
+.command-morning .command-sky {
+  background: linear-gradient(
+    145deg,
+    #3d627f,
+    #85afc7,
+    #ffd39c
+  );
+}
+
+.command-weather::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(
+      90deg,
+      #061422ee,
+      #07152285 40%,
+      transparent 85%
+    ),
+    linear-gradient(
+      0deg,
+      #07152288,
+      transparent 45%
+    );
+}
+
+.command-star {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: #fff;
+  opacity: .6;
+  animation: commandTwinkle 4s infinite alternate;
+}
+
+.command-morning .command-star,
+.command-dawn .command-star {
+  display: none;
+}
+
+.command-orb {
+  position: absolute;
+  right: 16%;
+  top: 15%;
+  color: #ffe1a1;
+  filter: drop-shadow(0 0 28px #ffdc9277);
+  transition: transform 1s;
+}
+
+.command-cold .command-orb {
+  color: #d4f4ff;
+  filter: drop-shadow(0 0 24px #a0e8ff);
+}
+
+.command-dawn .command-orb {
+  transform: translateY(45px);
+}
+
+.command-mountains {
+  width: 100%;
+  height: 72%;
+  position: absolute;
+  bottom: 0;
+}
+
+.command-mist {
+  position: absolute;
+  width: 90%;
+  height: 50px;
+  bottom: 20%;
+  right: -10%;
+  background: #d3edff20;
+  border-radius: 50%;
+  filter: blur(23px);
+  animation: commandMist 18s infinite alternate ease-in-out;
+}
+
+.command-cold .command-mist {
+  background: #d3edff40;
+}
+
+.command-weather-content {
+  padding: 36px 42px;
+}
+
+.command-location,
+.command-weather-details,
+.command-weather-details span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.command-location {
+  color: #c2d3e4;
+  font-size: 14px;
+}
+
+.command-time {
+  margin-top: 14px;
+  font-size: clamp(46px, 5vw, 76px);
+  letter-spacing: -3px;
+  line-height: 1.1;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.command-date {
+  margin-top: 10px;
+  font-size: 15px;
+  color: #bdccdc;
+}
+
+.command-temperature {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 25px;
+}
+
+.command-temperature span:first-child {
+  font-size: 36px;
+  font-weight: 500;
+  color: #aee4ff;
+}
+
+.command-temperature span:last-child {
+  font-size: 16px;
+  color: #deefff;
+}
+
+.command-weather-details {
+  margin-top: 10px;
+  gap: 22px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  color: #c2d5e7;
+}
+
+.command-weather-disclaimer {
+  margin-top: 22px;
+  color: #a9bfd2;
+  font-size: 12px;
+}
+
+.command-timeline,
+.command-intelligence,
+.command-incident,
+.command-alert {
+  margin-top: 20px;
+  padding: 27px;
+  border: 1px solid #ffffff14;
+  border-radius: 23px;
+  background: #102236;
+}
+
+.command-timeline-heading h2,
+.command-section-title,
+.command-alert-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.command-timeline-heading h2,
+.command-section-title h2,
+.command-alert-heading h2 {
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.command-timeline-heading h2 svg,
+.command-section-title > svg {
+  color: #ffc576;
+}
+
+.command-controls,
+.command-event-buttons,
+.command-incident-sites {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.command-controls button,
+.command-event-buttons button,
+.command-incident-sites button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 16px;
+  border: 1px solid #ffffff20;
+  background: #ffffff05;
+  border-radius: 11px;
+  color: #d8e5f3;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background .25s, border-color .25s;
+}
+
+.command-controls button:hover,
+.command-event-buttons button:hover,
+.command-incident-sites button:hover {
+  background: #ffffff0d;
+  border-color: #ffffff50;
+}
+
+.winter-command button:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+.winter-command button:focus-visible {
+  outline: 2px solid #f6bc6a;
+  outline-offset: 4px;
+}
+
+.command-controls button:first-child {
+  background: #ffbf72;
+  color: #071522;
+  border-color: #ffbf72;
+  font-weight: 600;
+}
+
+.command-slider {
+  display: block;
+  appearance: none;
+  background: linear-gradient(
+    90deg,
+    #d58b5d,
+    #6b6aaa,
+    #3989bf,
+    #63b8df,
+    #d0a0c8,
+    #ffd38b
+  );
+  height: 6px;
+  width: 100%;
+  margin: 34px 0 18px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.command-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 19px;
+  height: 19px;
+  background: #fff5e5;
+  border: 3px solid #ffbd6b;
+  border-radius: 50%;
+  box-shadow: 0 0 16px #ffbd6b80;
+}
+
+.command-slider::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  background: #fff5e5;
+  border: 3px solid #ffbd6b;
+  border-radius: 50%;
+}
+
+.command-time-labels {
+  display: flex;
+  justify-content: space-between;
+}
+
+.command-time-labels button {
+  color: #95abc2;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.command-time-labels .command-time-selected {
+  color: #ffca82;
+}
+
+.command-event-buttons {
+  margin-top: 28px;
+  padding-top: 23px;
+  border-top: 1px solid #ffffff12;
+}
+
+.command-event-buttons button:first-child {
+  color: #9fdbff;
+  border-color: #69caff35;
+  background: #5bbaff09;
+}
+
+.command-event-buttons button:nth-child(2) {
+  color: #ffd298;
+}
+
+.command-event-buttons .command-cold-active {
+  background: #0d5585;
+}
+
+.command-alert {
+  background: linear-gradient(135deg, #102f49, #102236);
+  border-color: #74ceff55;
+}
+
+.command-alert-heading {
+  align-items: flex-start;
+}
+
+.command-alert-heading > svg {
+  color: #8bdcff;
+  flex-shrink: 0;
+}
+
+.command-alert-heading h2 {
+  color: #b3e8ff;
+}
+
+.command-alert-heading p {
+  margin-top: 7px;
+  color: #adc6d9;
+  line-height: 1.6;
+}
+
+.command-alert-grid,
+.command-impact-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin: 23px 0;
+}
+
+.command-alert-grid > div,
+.command-impact-grid > div {
+  background: #06152250;
+  border-radius: 15px;
+  padding: 19px;
+}
+
+.command-alert-grid strong,
+.command-impact-grid strong {
+  font-size: 31px;
+  display: block;
+  font-weight: 600;
+}
+
+.command-alert-grid span,
+.command-impact-grid span {
+  display: block;
+  margin-top: 7px;
+  color: #aec1d5;
+  font-size: 13px;
+}
+
+.command-family-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.command-family-tags span {
+  background: #ffffff0a;
+  border: 1px solid #ffffff15;
+  padding: 9px 13px;
+  border-radius: 9px;
+  font-size: 13px;
+}
+
+.command-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 13px;
+  background: #a5e0ff;
+  color: #092137;
+  font-weight: 600;
+  font-size: 14px;
+  padding: 13px 20px;
+  border-radius: 12px;
+}
+
+.command-clear {
+  color: #8ce6c7;
+  font-size: 14px;
+}
+
+.command-recommendations {
+  display: grid;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.command-recommendation {
+  display: flex;
+  align-items: flex-start;
+  gap: 15px;
+  background: #06152245;
+  border-radius: 15px;
+  padding: 19px;
+}
+
+.command-recommendation > svg {
+  flex-shrink: 0;
+}
+
+.command-recommendation h3 {
+  font-size: 16px;
+  font-weight: 600;
+  color: #e6eef7;
+}
+
+.command-recommendation p {
+  font-size: 14px;
+  color: #a4b8cc;
+  line-height: 1.6;
+  margin-top: 5px;
+}
+
+.command-recommendation button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 11px;
+  font-size: 14px;
+  color: #ffca82;
+}
+
+.command-recommendation.success > svg {
+  color: #6de3b5;
+}
+
+.command-recommendation.warning > svg {
+  color: #ffbe72;
+}
+
+.command-recommendation.info > svg {
+  color: #86ceff;
+}
+
+.command-incident-sites {
+  margin-top: 20px;
+}
+
+.command-incident-sites .command-site-selected {
+  background: #ff786e15;
+  color: #ff9b91;
+  border-color: #ff786e65;
+}
+
+.command-impact {
+  margin-top: 23px;
+  border-radius: 16px;
+  padding: 22px;
+  background: #411f2a40;
+  border: 1px solid #ff786e30;
+}
+
+.command-impact-header {
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: #ff9b91;
+}
+
+.command-impact-header button {
+  letter-spacing: normal;
+  font-size: 13px;
+  color: #d1dfed;
+}
+
+.command-impact h3 {
+  font-size: 21px;
+  margin-top: 15px;
+  font-weight: 600;
+}
+
+.command-impact p {
+  color: #c6d3e1;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.command-impact-note {
+  margin-top: 12px;
+  color: #aab6c7 !important;
+  font-size: 13px !important;
+}
+
+.command-snow {
+  position: absolute;
+  inset: 0;
+}
+
+.command-snow span {
+  position: absolute;
+  top: -10px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #e3f5ff;
+  animation: commandSnow linear infinite;
+}
+
+@keyframes commandTwinkle {
+  from {
+    opacity: .2;
+  }
+
+  to {
+    opacity: .9;
+  }
+}
+
+@keyframes commandMist {
+  from {
+    transform: translateX(-90px);
+  }
+
+  to {
+    transform: translateX(55px);
+  }
+}
+
+@keyframes commandSnow {
+  from {
+    transform: translate(0, -20px);
+    opacity: .7;
+  }
+
+  to {
+    transform: translate(-90px, 480px);
+    opacity: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  .command-alert-grid,
+  .command-impact-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .command-weather-content {
+    padding: 26px 22px;
+  }
+
+  .command-weather {
+    min-height: 310px;
+  }
+
+  .command-orb {
+    right: 8%;
+    top: 12%;
+    opacity: .55;
+  }
+
+  .command-orb svg {
+    width: 43px;
+  }
+
+  .command-timeline,
+  .command-intelligence,
+  .command-incident,
+  .command-alert {
+    padding: 20px;
+  }
+
+  .command-time-labels button {
+    font-size: 10px;
+  }
+
+  .command-event-buttons button {
+    flex-grow: 1;
+  }
+
+  .command-heading h1 {
+    font-size: 38px;
+  }
+
+  .command-weather-details {
+    gap: 12px;
+  }
+
+  .command-location {
+    font-size: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .winter-command *,
+  .winter-command *::before,
+  .winter-command *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

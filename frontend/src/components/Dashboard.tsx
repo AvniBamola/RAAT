@@ -1,3 +1,4 @@
+import WinterCommand from "./WinterCommand"
 import Assistance from "./Assistance"
 import ShelterMap from "./ShelterMap"
 import { useState } from "react"
@@ -135,19 +136,28 @@ export default function Dashboard({
       </header>
 
       <main className="max-w-[1500px] mx-auto px-[5%] py-10">
-        <div className="mb-9">
-          <p className="text-xs tracking-[0.25em] text-amber-300">
-            NIGHT SHIFT · COORDINATION
-          </p>
+        <WinterCommand
+  state={state}
+  openVolunteer={openVolunteer}
+  openReturns={() => {
+    setActive("Morning returns")
 
-          <h1 className="mt-3 text-3xl md:text-4xl font-semibold tracking-tight">
-            Tonight's overview
-          </h1>
+    requestAnimationFrame(() => {
+      document
+        .getElementById("shift-tabs")
+        ?.scrollIntoView({ behavior: "smooth" })
+    })
+  }}
+  openFamilies={() => {
+    setActive("Families")
 
-          <p className="mt-2 text-slate-400">
-            Coordinate shelter, assistance and morning returns.
-          </p>
-        </div>
+    requestAnimationFrame(() => {
+      document
+        .getElementById("shift-tabs")
+        ?.scrollIntoView({ behavior: "smooth" })
+    })
+  }}
+/>
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {cards.map((card, i) => (
@@ -178,7 +188,10 @@ export default function Dashboard({
           ))}
         </div>
 
-        <div className="flex gap-6 mt-10 border-b border-white/10 overflow-x-auto">
+          <div
+  id="shift-tabs"
+  className="flex gap-6 mt-10 border-b border-white/10 overflow-x-auto"
+>
           {tabs.map(tab => (
             <button
               key={tab}
