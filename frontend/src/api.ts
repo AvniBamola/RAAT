@@ -75,6 +75,7 @@ async function request<T>(
 
 function validateCity(state: ShiftState) {
   if (
+    !state ||
     state.mode !== "city" ||
     !Array.isArray(state.zones) ||
     !Array.isArray(state.sites) ||
@@ -86,6 +87,19 @@ function validateCity(state: ShiftState) {
   ) {
     throw new Error(
       "City simulation unavailable. Restart the updated Python backend."
+    )
+  }
+
+  if (
+    !Array.isArray(state.volunteers) ||
+    !Array.isArray(state.tasks) ||
+    !Array.isArray(state.assistanceQueue) ||
+    !state.dispatchStats ||
+    !state.availableInventory ||
+    !state.reservedInventory
+  ) {
+    throw new Error(
+      "Volunteer dispatch unavailable. Restart the updated Python backend."
     )
   }
 

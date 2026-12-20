@@ -27,6 +27,82 @@ export interface Shelter {
   failed?: boolean
 }
 
+export type TaskKind =
+  | "blanket"
+  | "drink"
+  | "wheelchair"
+  | "escort"
+
+export type TaskStatus =
+  | "assigned"
+  | "accepted"
+  | "completed"
+  | "cancelled"
+
+export interface AssistancePriority {
+  score: number
+  level: "urgent" | "high" | "standard"
+  reasons: string[]
+  waitingMinutes: number
+}
+
+export interface AssistanceRequest
+  extends AssistancePriority {
+  familyId: string
+  zone: number
+  size: number
+  access: boolean
+  needs: TaskKind[]
+}
+
+export interface VolunteerProfile {
+  id: string
+  name: string
+  zone: number
+  available: boolean
+  completed: number
+  responseMinutes: number
+  averageResponseMinutes: number | null
+  currentTask: string | null
+
+  status:
+    | "available"
+    | "assigned"
+    | "busy"
+    | "offline"
+}
+
+export interface VolunteerTask {
+  id: string
+  familyId: string
+  volunteerId: string
+  kind: TaskKind
+  label: string
+  zone: number
+  quantity: number
+  status: TaskStatus
+  assignedAt: number
+  acceptedAt: number | null
+  completedAt: number | null
+  cancelledAt: number | null
+  cancelReason: string | null
+  destination: number | null
+  priorityAtAssignment: number
+  responseMinutes?: number
+}
+
+export interface DispatchStats {
+  totalVolunteers: number
+  availableVolunteers: number
+  assignedVolunteers: number
+  busyVolunteers: number
+  activeTasks: number
+  completedTasks: number
+  cancelledTasks: number
+  urgentRequests: number
+  averageResponseMinutes: number | null
+}
+
 export interface Family {
   id: string
   key: string
@@ -55,6 +131,19 @@ export interface Family {
   departedAt?: number
   blanketAt?: number
   drinkAt?: number
+
+  wheelchairAssisted?: boolean
+  wheelchairAt?: number
+
+  escortCompleted?: boolean
+  escortAt?: number
+  escortSite?: number
+
+  checkedIn?: boolean
+
+  activeTasks?: string[]
+
+  assistancePriority?: AssistancePriority | null
 }
 
 export interface Explanation {
@@ -149,6 +238,16 @@ export interface ShiftState {
   schemaVersion: number
 
   created?: string | null
+
+  volunteers: VolunteerProfile[]
+  tasks: VolunteerTask[]
+
+  assistanceQueue: AssistanceRequest[]
+
+  availableInventory: Inventory
+  reservedInventory: Inventory
+
+  dispatchStats: DispatchStats
 }
 
 export interface Ticket {
@@ -176,6 +275,11 @@ export type Operation =
   | "advance"
   | "transport"
   | "surge"
+  | "assign_task"
+  | "accept_task"
+  | "complete_task"
+  | "cancel_task"
+  | "volunteer_availability"
 
 export interface ApiArgs {
   id?: string
@@ -187,4 +291,9 @@ export interface ApiArgs {
   minute?: number
   zone?: number
   minutes?: number
+
+  volunteerId?: string
+  taskId?: string
+  kind?: TaskKind
+  available?: boolean
 }

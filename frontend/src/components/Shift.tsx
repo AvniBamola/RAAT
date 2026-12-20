@@ -10,6 +10,7 @@ import {
 import { motion } from "framer-motion"
 
 import Volunteer from "./Volunteer"
+import VolunteerDispatch from "./VolunteerDispatch"
 import Ticket from "./Ticket"
 import Kiosk from "./Kiosk"
 import Dashboard from "./Dashboard"
@@ -40,7 +41,7 @@ export default function Shift({ onBack }: Props) {
   const [pin, setPin] = useState("")
 
   const [portal, setPortal] =
-    useState<Portal | null>(null)
+  useState<Portal | "dispatch" | null>(null)
 
   const [previous, setPrevious] =
     useState<"command" | null>(null)
@@ -511,7 +512,18 @@ export default function Shift({ onBack }: Props) {
             )}
           </>
         )}
-
+        {portal === "dispatch" && (
+  <VolunteerDispatch
+    state={state}
+    busy={busy || offline}
+    run={run}
+    onBack={() => {
+      setPortal("command")
+      setError("")
+      window.scrollTo(0, 0)
+    }}
+  />
+)}
         {portal === "command" && (
           <>
             <div className="bg-[#071522] px-[5%] pt-4 flex justify-between">
@@ -524,9 +536,18 @@ export default function Shift({ onBack }: Props) {
                 All portals
               </button>
 
-              <span className="text-xs text-slate-400">
-                City Command
-              </span>
+             <button
+              disabled={busy}
+              onClick={() => {
+                setPortal("dispatch")
+                setError("")
+                window.scrollTo(0, 0)
+              }}
+              className="flex items-center gap-2 rounded-xl border border-amber-300/30 bg-amber-300/10 px-4 py-2 text-sm font-medium text-amber-200 hover:bg-amber-300/20"
+            >
+              Volunteer dispatch
+              <ArrowRight size={16} />
+            </button>
             </div>
 
             <Dashboard
