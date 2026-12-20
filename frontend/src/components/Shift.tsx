@@ -1,17 +1,36 @@
+import { useEffect, useRef, useState } from "react"
+import {
+  ArrowLeft,
+  ArrowRight,
+  LockKeyhole,
+  Moon,
+  Hospital,
+} from "lucide-react"
+
+import { motion } from "framer-motion"
+
 import Volunteer from "./Volunteer"
 import Ticket from "./Ticket"
+import Kiosk from "./Kiosk"
+import Dashboard from "./Dashboard"
+import FacilityDesk from "./FacilityDesk"
+import PortalHub from "./PortalHub"
+
+import type { Portal } from "./PortalHub"
+
 import {
+  getShift,
+  updateShift,
   getTicket,
   getEmergencyOptions,
 } from "../api"
-import type { Family } from "../types"
-import Kiosk from "./Kiosk"
-import { useEffect, useRef, useState } from "react"
-import { ArrowLeft, ArrowRight, LockKeyhole, Moon } from "lucide-react"
-import { motion } from "framer-motion"
-import Dashboard from "./Dashboard"
-import { getShift, updateShift } from "../api"
-import type { ShiftState, Operation, ApiArgs } from "../types"
+
+import type {
+  Family,
+  ShiftState,
+  Operation,
+  ApiArgs,
+} from "../types"
 
 interface Props {
   onBack: () => void
@@ -19,40 +38,78 @@ interface Props {
 
 export default function Shift({ onBack }: Props) {
   const [pin, setPin] = useState("")
-  const [kiosk, setKiosk] = useState(false)
-  const [volunteer, setVolunteer] = useState(false)
+
+  const [portal, setPortal] =
+    useState<Portal | null>(null)
+
+  const [previous, setPrevious] =
+    useState<"command" | null>(null)
+
+  const [zone, setZone] =
+    useState<number | null>(null)
+
   const [scanKey, setScanKey] = useState("")
+
   const [ticketData, setTicketData] = useState<{
     family: Family
     rows: string[]
   } | null>(null)
-  const [state, setState] = useState<ShiftState | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState("")
-  const lock = useRef(false)
-  
-  useEffect(() => {
-  function checkTicket() {
-    const match = window.location.hash.match(
-      /^#ticket=([a-f0-9]{16})$/i
-    )
 
-    if (match) {
+  const [state, setState] =
+    useState<ShiftState | null>(null)
+
+  const [busy, setBusy] = useState(false)
+
+  const [error, setError] = useState("")
+
+  const [offline, setOffline] = useState(false)
+
+  const lock = useRef(false)
+
+  useEffect(() => {
+    function checkTicket() {
+      const match = window.location.hash.match(
+        /^#ticket=([a-f0-9]{16})$/i
+      )
+
+      if (!match) return
+
       setScanKey(match[1].toLowerCase())
-      setVolunteer(true)
-      setKiosk(false)
+      setPortal("volunteer")
+      setPrevious(null)
+      setZone(null)
       setTicketData(null)
     }
+
+    checkTicket()
+
+    window.addEventListener(
+      "hashchange",
+      checkTicket
+    )
+
+    return () => {
+      window.removeEventListener(
+        "hashchange",
+        checkTicket
+      )
+    }
+  }, [])
+
+  function clearTicketLink() {
+    if (
+      /^#ticket=[a-f0-9]{16}$/i.test(
+        window.location.hash
+      )
+    ) {
+      window.history.replaceState(
+        null,
+        "",
+        window.location.pathname +
+          window.location.search
+      )
+    }
   }
-
-  checkTicket()
-
-  window.addEventListener("hashchange", checkTicket)
-
-  return () => {
-    window.removeEventListener("hashchange", checkTicket)
-  }
-}, [])
 
   async function login() {
     if (!pin.trim() || lock.current) return
@@ -63,7 +120,9 @@ export default function Shift({ onBack }: Props) {
 
     try {
       const data = await getShift(pin)
+
       setState(data)
+      setOffline(false)
     } catch (err) {
       setError(
         err instanceof Error
@@ -82,12 +141,13 @@ export default function Shift({ onBack }: Props) {
   ) {
     if (!state) return
 
-if (lock.current) {
-  setError(
-    "Another update is in progress. Please try again."
-  )
-  return
-}
+    if (lock.current) {
+      setError(
+        "Another update is in progress. Please try again."
+      )
+
+      return
+    }
 
     lock.current = true
     setBusy(true)
@@ -97,9 +157,15 @@ if (lock.current) {
       const data =
         op === "read"
           ? await getShift(pin, state.rev)
-          : await updateShift(op, pin, state.rev, args)
+          : await updateShift(
+              op,
+              pin,
+              state.rev,
+              args
+            )
 
       setState(data)
+      setOffline(false)
     } catch (err) {
       setError(
         err instanceof Error
@@ -131,10 +197,12 @@ if (lock.current) {
           setState(prev =>
             prev?.rev === data.rev ? prev : data
           )
+
+          setOffline(false)
         }
       } catch {
         if (active) {
-          setError("Connection interrupted. Try refreshing.")
+          setOffline(true)
         }
       } finally {
         lock.current = false
@@ -146,181 +214,364 @@ if (lock.current) {
       clearInterval(timer)
     }
   }, [loggedIn, pin])
+
   async function showTicket(
-  family: Family,
-  rev: number
-) {
-  try {
-    const data = await getTicket(
-      pin,
-      rev,
-      family.id
-    )
+    family: Family,
+    rev: number
+  ) {
+    try {
+      const data = await getTicket(
+        pin,
+        rev,
+        family.id
+      )
 
-    setTicketData({
-      family,
-      rows: data.rows,
-    })
-  } catch (err) {
-    setError(
-      err instanceof Error
-        ? err.message
-        : "Unable to generate QR ticket"
-    )
+      setTicketData({
+        family,
+        rows: data.rows,
+      })
+    } catch {
+      setError(
+        `${family.id} was registered, but its QR ticket could not be generated. Do not register again.`
+      )
+    }
   }
-}
+
   async function register(
-  size: number,
-  access: boolean,
-  minute: number
-): Promise<string> {
-  if (!state || lock.current) {
-    throw new Error("Please try again in a moment.")
-  }
-
-  lock.current = true
-  setBusy(true)
-
-  try {
-    const data = await updateShift(
-      "register",
-      pin,
-      state.rev,
-      { size, access, minute }
-    )
-
-    setState(data)
-
-    if (!data.created) {
-      throw new Error("Ticket number unavailable. Check the family list before retrying.")
+    size: number,
+    access: boolean,
+    minute: number
+  ): Promise<string> {
+    if (!state || lock.current) {
+      throw new Error(
+        "Please try again in a moment."
+      )
     }
 
-    const family = data.requests.find(
-  f => f.id === data.created
-)
+    if (zone === null) {
+      throw new Error(
+        "Please select your hospital."
+      )
+    }
 
-if (family) {
-  await showTicket(family, data.rev)
-}
+    lock.current = true
+    setBusy(true)
+    setError("")
 
-return data.created
-  } finally {
-    lock.current = false
-    setBusy(false)
+    try {
+      const args = {
+        size,
+        access,
+        minute,
+        zone,
+      }
+
+      const data = await updateShift(
+        "register",
+        pin,
+        state.rev,
+        args
+      )
+
+      setState(data)
+
+      if (!data.created) {
+        throw new Error(
+          "Ticket number unavailable. Check the family list before retrying."
+        )
+      }
+
+      const family = data.requests.find(
+        f => f.id === data.created
+      )
+
+      if (family) {
+        await showTicket(family, data.rev)
+      }
+
+      return data.created
+    } finally {
+      lock.current = false
+      setBusy(false)
+    }
   }
-}
+
+  function openPortal(next: Portal) {
+    setPrevious(null)
+    setPortal(next)
+    setZone(null)
+    setScanKey("")
+    setTicketData(null)
+    setError("")
+
+    window.scrollTo(0, 0)
+  }
+
+  function backToHub() {
+    if (busy) return
+
+    clearTicketLink()
+
+    setPortal(null)
+    setPrevious(null)
+    setZone(null)
+    setScanKey("")
+    setTicketData(null)
+    setError("")
+
+    window.scrollTo(0, 0)
+  }
+
+  function closeWorkspace() {
+    if (busy) return
+
+    clearTicketLink()
+
+    setPortal(previous)
+    setPrevious(null)
+    setZone(null)
+    setScanKey("")
+    setTicketData(null)
+    setError("")
+
+    window.scrollTo(0, 0)
+  }
 
   function logout() {
+    if (busy) return
+
+    clearTicketLink()
+
     setState(null)
     setPin("")
+    setPortal(null)
+    setPrevious(null)
+    setZone(null)
+    setScanKey("")
+    setTicketData(null)
     setError("")
+    setOffline(false)
+
     onBack()
   }
-  if (state && volunteer) {
-  return (
-    <>
-      <Volunteer
-        key={scanKey}
-        state={state}
-        busy={busy}
-        run={run}
-        initialKey={scanKey}
-        onBack={() => {
-          setVolunteer(false)
-          setScanKey("")
 
-          window.history.replaceState(
-            null,
-            "",
-            window.location.pathname
-          )
-        }}
-      />
-
-      {error && (
-        <div
-          role="alert"
-          className="fixed bottom-5 left-5 right-5 bg-red-950 text-red-200 rounded-xl p-4"
-        >
-          {error}
-
-          <button
-            className="ml-4 underline"
-            onClick={() => setError("")}
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
-    </>
-  )
-}
-
-  if (state && kiosk) {
-  return (
-    <>
-      <Kiosk
-        onBack={() => {
-          setKiosk(false)
-          setTicketData(null)
-        }}
-        register={register}
-      />
-
-      {ticketData && (
-        <Ticket
-          family={ticketData.family}
-          rows={ticketData.rows}
-          onClose={() => setTicketData(null)}
-        />
-      )}
-
-      {error && (
-        <div
-          role="alert"
-          className="fixed bottom-5 left-5 right-5 bg-red-950 text-red-200 rounded-xl p-4"
-        >
-          {error}
-          <button
-            className="ml-4 underline"
-            onClick={() => setError("")}
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
-    </>
-  )
-}
   if (state) {
     return (
       <>
-        {error && (
+        {offline && (
           <div
-            role="alert"
-            className="bg-red-950 text-red-200 text-center p-3"
+            role="status"
+            className="bg-amber-950 text-amber-200 text-center p-3"
           >
-            {error}
+            Connection interrupted. Showing the last
+            synchronized shift. Retrying automatically.
           </div>
         )}
 
-        <Dashboard
+        {portal === null && (
+          <PortalHub
+            state={state}
+            onSelect={openPortal}
+            logout={logout}
+          />
+        )}
+
+        {portal === "hospital" && (
+          <FacilityDesk
+            key="hospital"
+            state={state}
+            mode="hospital"
+            busy={busy}
+            run={run}
+            onBack={backToHub}
+          />
+        )}
+
+        {portal === "shelter" && (
+          <FacilityDesk
+            key="shelter"
+            state={state}
+            mode="shelter"
+            busy={busy}
+            run={run}
+            onBack={backToHub}
+          />
+        )}
+
+        {portal === "volunteer" && (
+          <Volunteer
+            key={scanKey}
             state={state}
             busy={busy}
             run={run}
-            logout={logout}
-            openKiosk={() => setKiosk(true)}
-            openVolunteer={() => setVolunteer(true)}
-            loadRecovery={rev =>
+            initialKey={scanKey}
+            onBack={closeWorkspace}
+          />
+        )}
+
+        {portal === "family" && zone === null && (
+          <div className="min-h-screen bg-[#071522] text-white px-6 py-12">
+            <div className="max-w-3xl mx-auto">
+              <button
+                onClick={closeWorkspace}
+                className="flex items-center gap-2 text-slate-300 hover:text-white"
+              >
+                <ArrowLeft size={18} />
+                Back
+              </button>
+
+              <div className="mt-12 flex items-center gap-3">
+                <Moon
+                  size={28}
+                  fill="#FFBC63"
+                  stroke="#FFBC63"
+                />
+
+                <span className="tracking-[0.3em] font-semibold">
+                  RAAT
+                </span>
+              </div>
+
+              <h1 className="mt-8 text-3xl md:text-5xl font-semibold">
+                Which hospital are you at?
+              </h1>
+
+              <p
+                lang="hi"
+                className="mt-4 text-xl text-amber-200"
+              >
+                आप किस अस्पताल में हैं?
+              </p>
+
+              <p className="mt-4 text-slate-400">
+                Choose your hospital to find suitable
+                overnight accommodation nearby.
+              </p>
+
+              <div className="mt-9 grid gap-4">
+                {state.zones.map(z => (
+                  <button
+                    key={z.id}
+                    onClick={() => setZone(z.id)}
+                    className="flex items-center justify-between gap-4 rounded-3xl border border-white/10 bg-[#102337] p-6 text-left hover:border-amber-300/60 transition"
+                  >
+                    <div className="flex items-center gap-5">
+                      <div className="rounded-2xl bg-sky-400/10 p-4">
+                        <Hospital
+                          size={25}
+                          className="text-sky-300"
+                        />
+                      </div>
+
+                      <div>
+                        <h2 className="text-lg font-semibold">
+                          {z.hospital}
+                        </h2>
+
+                        <p className="mt-1 text-sm text-slate-400">
+                          {z.name} · Dehradun
+                        </p>
+                      </div>
+                    </div>
+
+                    <ArrowRight
+                      size={21}
+                      className="text-amber-300"
+                    />
+                  </button>
+                ))}
+              </div>
+
+              <p className="mt-8 text-sm text-slate-400">
+                Fictional hospital network · Winter simulation
+              </p>
+            </div>
+          </div>
+        )}
+
+        {portal === "family" && zone !== null && (
+          <>
+            <Kiosk
+              onBack={() => {
+                if (busy) return
+
+                setZone(null)
+                setTicketData(null)
+                setError("")
+              }}
+              register={register}
+            />
+
+            {ticketData && (
+              <Ticket
+                family={ticketData.family}
+                rows={ticketData.rows}
+                onClose={() => setTicketData(null)}
+              />
+            )}
+          </>
+        )}
+
+        {portal === "command" && (
+          <>
+            <div className="bg-[#071522] px-[5%] pt-4 flex justify-between">
+              <button
+                onClick={backToHub}
+                disabled={busy}
+                className="flex items-center gap-2 text-sm text-amber-200 hover:text-white"
+              >
+                <ArrowLeft size={16} />
+                All portals
+              </button>
+
+              <span className="text-xs text-slate-400">
+                City Command
+              </span>
+            </div>
+
+            <Dashboard
+              state={state}
+              busy={busy}
+              run={run}
+              logout={logout}
+              openKiosk={() => {
+                setPrevious("command")
+                setZone(null)
+                setPortal("family")
+              }}
+              openVolunteer={() => {
+                setPrevious("command")
+                setScanKey("")
+                setPortal("volunteer")
+              }}
+              loadRecovery={rev =>
                 getEmergencyOptions(pin, rev)
-            }
-/>
+              }
+            />
+          </>
+        )}
+
+        {error && (
+          <div
+            role="alert"
+            className="fixed bottom-5 left-5 right-5 z-[100] mx-auto max-w-2xl bg-red-950 text-red-100 border border-red-400/20 rounded-xl p-4 shadow-xl"
+          >
+            {error}
+
+            <button
+              className="ml-4 underline"
+              onClick={() => setError("")}
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
       </>
     )
   }
 
   return (
-    <div className="min-h-screen bg-[#071522] text-white flex items-center justify-center px-5">
+    <div className="min-h-screen bg-[#071522] text-white flex items-center justify-center px-5 py-10">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -328,7 +579,7 @@ return data.created
         className="w-full max-w-md"
       >
         <button
-          onClick={onBack}
+          onClick={logout}
           disabled={busy}
           className="flex items-center gap-2 mb-8 text-slate-400 hover:text-white"
         >
@@ -361,15 +612,15 @@ return data.created
           </h1>
 
           <p className="text-slate-400 mt-3 leading-6">
-            Enter your demo access code to coordinate
-            tonight's shelter operations.
+            Enter your access code to join Dehradun's
+            simulated winter response network.
           </p>
 
           <form
             className="mt-8"
             onSubmit={e => {
               e.preventDefault()
-              login()
+              void login()
             }}
           >
             <label
@@ -387,7 +638,7 @@ return data.created
               placeholder="Enter access code"
               required
               disabled={busy}
-              className="mt-3 w-full rounded-xl bg-[#071522] border border-white/10 px-4 py-4 outline-none focus:border-amber-300 transition text-white placeholder:text-slate-500"
+              className="mt-3 w-full rounded-xl bg-[#071522] border border-white/10 px-4 py-4 outline-none focus:border-amber-300 text-white"
             />
 
             {error && (
@@ -402,15 +653,20 @@ return data.created
             <button
               type="submit"
               disabled={busy || !pin.trim()}
-              className="mt-6 w-full rounded-xl bg-[#FFBC63] text-[#071522] py-4 font-semibold flex items-center justify-center gap-3 hover:bg-amber-300 transition disabled:opacity-50"
+              className="mt-6 w-full rounded-xl bg-[#FFBC63] text-[#071522] py-4 font-semibold flex items-center justify-center gap-3 hover:bg-amber-300 disabled:opacity-50"
             >
-              {busy ? "Connecting..." : "Enter dashboard"}
+              {busy
+                ? "Connecting..."
+                : scanKey
+                ? "Open ticket"
+                : "Enter RAAT"}
+
               <ArrowRight size={19} />
             </button>
           </form>
         </div>
 
-        <p className="text-center text-sm text-slate-500 mt-7">
+        <p className="text-center text-sm text-slate-400 mt-7">
           Winter simulation · Fictional data only
         </p>
       </motion.div>
