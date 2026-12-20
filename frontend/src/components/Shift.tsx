@@ -1,6 +1,9 @@
 import Volunteer from "./Volunteer"
 import Ticket from "./Ticket"
-import { getTicket } from "../api"
+import {
+  getTicket,
+  getEmergencyOptions,
+} from "../api"
 import type { Family } from "../types"
 import Kiosk from "./Kiosk"
 import { useEffect, useRef, useState } from "react"
@@ -77,7 +80,14 @@ export default function Shift({ onBack }: Props) {
     op: Operation,
     args: ApiArgs = {}
   ) {
-    if (!state || lock.current) return
+    if (!state) return
+
+if (lock.current) {
+  setError(
+    "Another update is in progress. Please try again."
+  )
+  return
+}
 
     lock.current = true
     setBusy(true)
@@ -295,13 +305,16 @@ return data.created
         )}
 
         <Dashboard
-        state={state}
-        busy={busy}
-        run={run}
-        logout={logout}
-        openKiosk={() => setKiosk(true)}
-        openVolunteer={() => setVolunteer(true)}
-        />
+            state={state}
+            busy={busy}
+            run={run}
+            logout={logout}
+            openKiosk={() => setKiosk(true)}
+            openVolunteer={() => setVolunteer(true)}
+            loadRecovery={rev =>
+                getEmergencyOptions(pin, rev)
+            }
+/>
       </>
     )
   }

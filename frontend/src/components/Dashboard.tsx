@@ -1,6 +1,8 @@
+import CrisisSimulator from "./CrisisSimulator"
+import type { EmergencyResponse } from "../types"
 import WinterCommand from "./WinterCommand"
 import Assistance from "./Assistance"
-import ShelterMap from "./ShelterMap"
+import CityMap from "./CityMap"
 import { useState } from "react"
 import { motion } from "framer-motion"
 import {
@@ -23,10 +25,19 @@ import type { ShiftState, Operation, ApiArgs } from "../types"
 interface Props {
   state: ShiftState
   busy: boolean
-  run: (op: Operation, args?: ApiArgs) => Promise<void>
+
+  run: (
+    op: Operation,
+    args?: ApiArgs
+  ) => Promise<void>
+
   logout: () => void
   openKiosk: () => void
   openVolunteer: () => void
+
+  loadRecovery: (
+    rev: number
+  ) => Promise<EmergencyResponse>
 }
 
 export default function Dashboard({
@@ -36,6 +47,7 @@ export default function Dashboard({
   logout,
   openKiosk,
   openVolunteer,
+  loadRecovery,
 }: Props) {
   const stats = getStats(state)
 
@@ -57,7 +69,7 @@ export default function Dashboard({
       bg: "bg-sky-400/10",
     },
     {
-      title: "People sheltered",
+      title: "People with reservations",
       value: stats.sheltered,
       icon: ShieldCheck,
       color: "text-emerald-300",
@@ -215,7 +227,14 @@ export default function Dashboard({
             run={run}
             />
 
-            <ShelterMap state={state} />
+            <CityMap state={state} />
+
+            <CrisisSimulator
+            state={state}
+            busy={busy}
+            run={run}
+            loadRecovery={loadRecovery}
+            />
 
             <section className="mt-8">
               <h2 className="text-xl font-semibold">
@@ -224,8 +243,9 @@ export default function Dashboard({
 
               <div className="grid md:grid-cols-3 gap-5 mt-5">
                 {state.sites.map((site, i) => {
-                  const taken = site.capacity - state.free[i]
+                if (site.emergency) return null
 
+                const taken = site.capacity - state.free[i]
                   return (
                     <div
                       key={site.name}
